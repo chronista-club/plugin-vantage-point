@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-06
+
+- feat(hooks): **Antigravity (`agy`) の `SessionStart` hook 契約（`injectSteps`）に対応** (#13)
+- docs(dev-flow): **3 エンジン適材適所（`claude` / `codex` / `agy`）・`usage-snapshot.json` に基づく Gemini 60%（最終日 85%）閾値判定・Claude×Codex 80% 残量バランサー・段 B 収束 loop / 段 C 異種モデル交差レビュー / `vp flow classify` 出荷分類を更新**（#14、`mem_1ChjqQY4zNeeZKCLSUoNhu`）
+
 ## [0.27.6] - 2026-10-19
 
 - docs: **skills / reference / README を VP v0.83 の実装に揃える**（team-b deep review 2026-10-10 の指摘）。hooks は 0.27.3 で `lead` に追随済みだったが、文書側は `root` のまま `lead` が一度も出ていなかった
