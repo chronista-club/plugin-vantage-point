@@ -206,9 +206,9 @@ VP daemon が自動更新する `~/.local/state/vp/usage-snapshot.json` の使�
 
 - **Lead が `agy`（Argon / Gemini）のときの閾値判定**:
   - **自由裁量モード**（`gemini-5h < 60%` かつ通常時 `gemini-weekly < 60%`、リセット残り 24h 以内 `resets_at_ms - now_ms <= 86_400_000` は `< 85%`）: 内部 subagent（Neon 等、特に横断調査で強力）・`claude`・`codex` のどれを使うかは Lead の自由裁量。
-  - **Gemini 温存モード**（上記を超えた場合）: Gemini 枠は Lead 自身の対話・構想・最終判断に温存し、subagent / sub-lane の実働は **`claude`** と **`codex`** の 2 つに任せる。
+  - **Gemini 温存モード**（上記の自由裁量条件を満たさない場合、`>= 60%` / リセット残り 24h 以内 `>= 85%`）: Gemini 枠は Lead 自身の対話・構想・最終判断に温存し、subagent / sub-lane の実働は **`claude`** と **`codex`** の 2 つに任せる。
 - **Claude × Codex 残量バランサー**: `claude` (`weekly`) と `codex` (`weekly`) の `used_pct` で片方が `80%` 超に偏ってきたら、余裕のあるエンジンへ寄せる。
-- **異種モデル交差レビュー**: 段 C の Santa レビュー等では、実装側と別系統のエンジンを最低 1 体ぶつける（例: `claude` 実装なら Sticky Fingers 役に `codex`）。
+- **異種モデル交差レビュー**: 段 C の Santa レビュー等では、両エンジンが使える環境において実装側と別系統のエンジンを最低 1 体ぶつけることを推奨する（例: `claude` 実装なら Sticky Fingers 役に `codex`）。
 
 **規律: engine は不変属性です。** 「engine を替える」という操作は存在しません — 会話の文脈は物理的に engine 間を移動できないからです。乗り換えたければ **隣に新しい lane を立てる**。
 
@@ -240,8 +240,7 @@ VP daemon が自動更新する `~/.local/state/vp/usage-snapshot.json` の使�
 ## task の段 — handoff spec の頭に必ず書く（2026-10-17）
 
 sub lane の権限は lane ではなく **task ごと**。orchestrator は `task_spec` の 1 行目付近に
-`段: A | B | C | 調査` を書く。書き忘れは **B 扱い**。lane は段を上げるのは自由（wire で一言）、
-下げるのは lead に聞く。軸は「壊れたときに戻せるか、誰を巻き込むか」。
+`段: A | B | C | 調査` を書く。書き忘れは **B 扱い**（着手時の初期目安）。軸は「壊れたときに戻せるか、誰を巻き込むか」。
 
 | 段 | 目安 | Ready 前の自己レビュー | PR | merge |
 |---|---|---|---|---|
@@ -250,7 +249,7 @@ sub lane の権限は lane ではなく **task ごと**。orchestrator は `task
 | C: 危ないもの | daemon lifecycle / guard / protocol・wire の形 / plugin release / 実機 / 2 repo にまたがる / 大規模変更 | santa（moody-blues × sticky-fingers、異種モデル交差推奨） | **draft** → lead レビュー後 ready | lead レビュー後 **user が可否** |
 | 調査 | 読む・実測する・設計案。何も変えない | — | 出さない（`spike/` or `exp/`、報告は wire） | — |
 
-着手時の段は初期目安であり、出荷（Ready / PR）時は実物の diff を `vp flow classify --format json`（または `flow_progress`）で分類した段を使う（段の上下どちらも可）。
+着手時の段は初期目安であり、出荷（Ready / PR）時は実物の diff を `vp flow classify --format json`（または `flow_progress`）で分類した段を使う（分類結果に基づく段の上下どちらも事前承認不要。ただし分類取得失敗を A 扱いせず、原因を解消してから出荷する）。
 
 全段共通: TDD・gate・Ready は証拠付き。禁止 = daemon 再起動 / swap / merge / 他 lane の worktree。
 **repo をまたぐ契約**（コマンド名・wire の形・API・mise の task 名）は相手側の**実物**で突き合わせてから Ready。
