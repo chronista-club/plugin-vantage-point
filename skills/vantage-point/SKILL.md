@@ -3,7 +3,7 @@ name: vantage-point
 description: AI ネイティブ開発環境 — board 視覚化、並列 lane 展開、wire inter-agent 通信、dev-flow orchestration、GUI
   live tuning を実現する MCP server。Claude Code 用 dashboard tool
 metadata:
-  version: "0.28.0"
+  version: "0.29.0"
   tags: dashboard, board, mcp, inter-agent, lane, dev-flow, gui-tuning
 ---
 
@@ -379,6 +379,14 @@ vp lane slot-close <lane>  # 1 枚閉じる
 | `read_pane` / `list_canvas` / `capture_canvas` が無い | `read_board` / `capture_window` に統合・改名済み |
 | `editor_*` / `layout_*` が失敗する | **vp-app 稼働が前提**（`vp app start`） |
 | `update` が id エラーで落ちる | 仕様（未知 id は loud fail）。`read_board` で id を取り直す |
+
+---
+
+## リポジトリ整理整頓と `.vp/` の責務境界（1A / 2B）
+
+- **1A（`.vp/` 純化と揮発物の repo 外退避）**: `<repo>/.vp/` に置くのは **`lanes/` と `sub-files.kdl` のみ**。ビルドログ・スクショ・計測 JSON・一時メモなどの揮発物は repo 内や `.vp/` 直下へ置かず、XDG state 領域（`~/.local/state/vp/scratch/<repo>/`、daemon ログは `~/.local/state/vp/log/`）へ逃がす
+- **2B（worktree 物理箱の統一）**: `~/repos/` 直下には repo 本体だけを置く。VP 管理下の repo では、小タスクの軽量 worktree も並列 sub lane も `<repo>/.vp/lanes/<slug>` に一本化し、`vp lane cleanup` や `git sweep --apply` で畳む
+- **他プラグインとの境界（描くだけ・二重実装しない）**: ブランチ運用・Living Doc 規約・単一 repo の衛生診断の正本は `chronista-style`（`git board` / `git sweep --json` / `repo-hygiene --json`）。VP は `.vp/`・lane の物理回収と複数 repo 横断の可視化に徹し、規約を二重実装しない
 
 ---
 
