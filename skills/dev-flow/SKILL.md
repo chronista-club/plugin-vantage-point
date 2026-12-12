@@ -1,6 +1,6 @@
 ---
 name: dev-flow
-description: VP の lane orchestration による並列開発フロー — hearing → 議論 → spec memory → handoff
+description: VP の lane orchestration による並列開発フロー — Spark / Conception → GO → handoff
   → 並列追跡 → merge の 6 phase。「並列開発」「handoff」「lane」「並列 lane」「control surrender」「dev flow」「Sub」等のキーワードで
   invoke
 metadata:
@@ -55,6 +55,9 @@ lane は「場所」、branch は「段」（branch-step）。lead は役割な�
 | 公開 | GitHub default | `main`（release 専用。hotfix だけ `hotfix/<slug>` で main へ） |
 
 - sub は nightly から切る。`base` の既定は `.vp/sub-files.kdl` の `base-ref` → `origin/HEAD`。GitHub default が main の repo は `base-ref "nightly"` を書いておく
+- **2B（worktree 物理箱の統一）**: `~/repos/` 直下には repo 本体だけを置く。VP あり環境では小タスクの軽量 worktree も sub lane も `.vp/lanes/<slug>` に一本化し、完了後は `git sweep --apply` または `delete_sub` / `vp lane cleanup` で畳む
+- **1A（`.vp/` 純化と揮発物の repo 外退避）**: `.vp/` に置くのは `lanes/` と `sub-files.kdl` のみ。検証ログ・スクショ・一時出力は repo 内や `.vp/` 直下へ置かず `~/.local/state/vp/scratch/<repo>/`（非 VP なら `/tmp/<repo>/`）へ出す
+- **責務の境界**: ブランチ運用・Living Doc・単一 repo 衛生診断の規約正本は `chronista-style`（`git board` / `git sweep --json` / `repo-hygiene --json`）。VP は物理回収と複数 repo 横断の表示を担い、規約を二重実装しない
 - lead session が自分で実験したいときは `spike/<slug>` を local で切る、または sub lane を 1 本増やす。常設の lead branch は「PR の無い WIP が nightly の横に溜まる場所」になる
 - lead checkout の branch を切り替えるのは lead session だけ。sub の agent は自分の worktree の中だけで checkout する
 
@@ -62,12 +65,12 @@ lane は「場所」、branch は「段」（branch-step）。lead は役割な�
 
 ## 5 つの principle
 
-### 1. 起点 lane は idea / 議論 / orchestration の場
+### 1. 起点 lane は Spark / Conception / orchestration の場
 
-- `hearing` で要件抽出（= chronista-style:hearing）
-- `council` で多角検証（= 4 voice）
-- spec memory に decision を **stream** で trail（status:spark → in-progress → done）
-- handoff + 進捗追跡 + 最終統合 / merge
+- `codeflow`（Spark → Conception → GO）で理解を揃え、分岐だけ聞く
+- `council` で多角検証（4 voice 合議）
+- GO でアクション（`creo-memories` の `todo`）を起票し、裁定の原文と経緯を memory に残す（API・系統・label の正本は `creo-memories` スキル。ここに複写しない）
+- handoff + 進捗追跡 + 最終統合 / merge / `git sweep --apply`
 
 ### 2. handoff 先 lane は分解された task の実装主体
 
@@ -83,11 +86,11 @@ lane は「場所」、branch は「段」（branch-step）。lead は役割な�
 - **store が真実、push は加速** — message は lane の箱に届く（配送不能な状態は存在しない）。nudge は肩を叩くだけ
 - 全 message 永続化、supersede / annotate で trail
 
-### 4. memory は decision lineage の永続化
+### 4. What / How は repo の Living Doc、Why は creo-memories
 
-- **spec** (principle / decision / rationale) / **feedback** (correction) / **project** (ongoing) / **reference** (external pointer)
-- supersede / annotate / derivedFrom / extends で trail 完全保持
-- 「memory が canonical、markdown は projection」
+- **本文（What / How）は repo の `docs/`**: `Draft | Active` の 2 値のみを置き、役目を終えた文書は working tree に残さず `git rm` で git log へ（正本: `chronista-style` の `spec-design-guide` スキル）
+- **経緯と意思決定（Why）は `creo-memories`**: 裁定の原文・却下案・アクション（`todo`）・スレッドを永続化し、`supersedes` / `annotate` / `derivedFrom` で系譜を保持する（正本: `creo-memories` スキル）
+- 他プラグインの仕様をここに複写しない（複写元が変わるたびにドリフトする）
 
 ### 5. control surrender awareness — 「手放してる / 手放してない」の見える化
 
@@ -152,11 +155,11 @@ lane が対等になった今、**これが唯一の役割表現**です:
 ## workflow 6 phase
 
 ```
-Phase 1: idea / hearing        →  spark memory (status:spark)
+Phase 1: Spark（想起）           →  原文のまま memory に pack（spark スキル）
    ↓
-Phase 2: 議論 / refinement      →  status:in-progress + annotate trail
+Phase 2: Conception（構想・議論） →  調べる・話す・理解を書く・必要なら council
    ↓
-Phase 3: spec 確定              →  status:done memory (derivedFrom / extends で lineage)
+Phase 3: GO + Spec / Design     →  アクション起票（create_todo）+ docs/ に Draft
    ↓
 Phase 4: 分解 + handoff         →  flow_handoff（推奨）or lane new + wire_send + lane nudge
    ↓
@@ -164,7 +167,7 @@ Phase 5: 並列追跡               →  flow_progress (+ wire_inbox / wire_recv
    ↓                                  ↑
    │                                  │ HITL escalation（question wire）
    ↓
-Phase 6: 統合 + merge           →  PR review → merge → retrospect memory
+Phase 6: 統合 + merge + 回収     →  PR review → squash merge → git sweep --apply → complete_todo → 学び
    │
    └→ learnings → Phase 1 へ feedback loop
 ```
@@ -331,19 +334,19 @@ mcp__vantage-point__wire_send
 
 ---
 
-## chronista-style stack 統合
+## 他プラグインとの連携（各正本スキルへの入口）
 
-| skill | dev flow phase |
+他プラグインの細則はここに複写せず、該当プラグインの正本スキルを参照します。
+
+| plugin / skill | dev flow での役割 |
 |---|---|
-| `hearing` | P1（要件抽出） |
-| `codeflow` | P1-4 orchestrate（ヒアリング → SDG → 実装） |
-| `spec-design-guide` | P3（Why / What / How を memory に） |
-| `council` | P2（4 voice 合議） |
-| `sex-pistols` | P4（並列 dispatch、6 unit coordinate） |
-| `santa-method` | P6（2 reviewer 独立検証） |
-| `route` | P3-4（goal までの path 探索） |
-| `agent-introspection` | P5（lane の failure self-debug） |
-| `size-stepper` | P4-5（design token 演奏。VP の `editor_*` と直結） |
+| `chronista-style` / `codeflow` | P1-P6 全体の開発フロー（Spark → Conception → GO → … → Learning） |
+| `chronista-style` / `council` | P2（4 voice 合議） |
+| `chronista-style` / `spec-design-guide` | P3・P6（What / How の Living Doc。`Draft \| Active` のみ、アーカイブは `git rm`） |
+| `chronista-style` / `parallel-dev` | P4（隔離・出荷の 2 層モデルと 2B worktree 配置規約） |
+| `chronista-style` / `branch-step` | P4-P6（`git next` / `restack` / `sweep` / `board`） |
+| `team-bucciarati` / `moody-blues`・`santa-method` | P6（段 B の収束レビュー / 段 C の独立 2 reviewer 敵対的検証） |
+| `creo-memories` | P1-P6（Why・アクション・スレッド・`propose` の正本） |
 
 ---
 
@@ -391,4 +394,4 @@ lane が対等になったことで、orchestration の実体は「**どの lane
 - VP 命名エピック台帳: `mem_1CdQxvayZBB3E768g1mDbQ`
 - VP design doc: doc 44（lane の対等化 / D4 / P2）、doc 54（働き手モデル・起草）、doc 28（delegation）
 - vantage-point skill: `skills/vantage-point/SKILL.md` — tool surface と語彙の SSOT
-- chronista-style: `hearing` / `codeflow` / `council` / `sex-pistols` / `santa-method` / `route` / `agent-introspection` / `size-stepper`
+- 関連プラグイン（正本）: `chronista-style`（`codeflow` / `spec-design-guide` / `parallel-dev` / `branch-step` / `council`）/ `team-bucciarati`（`moody-blues` / `santa-method`）/ `creo-memories`

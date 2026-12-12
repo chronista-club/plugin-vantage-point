@@ -22,7 +22,7 @@ class Hooks(unittest.TestCase):
             vp.chmod(0o755)
             env = dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH'])
             env.pop('CLAUDE_PLUGIN_ROOT', None)
-            is_vp = ROOT.name == 'plugin-vantage-point'
+            is_vp = (ROOT / 'hooks/scripts/lane-status.sh').is_file()
             target = lane if is_vp else project
             hook = ROOT / ('hooks/scripts/lane-status.sh' if is_vp else 'hooks/session-start.sh')
             result = subprocess.run(['bash',str(hook)],input=json.dumps({'cwd':str(target)}),text=True,cwd=parent,env=env,capture_output=True)
@@ -36,7 +36,7 @@ class Hooks(unittest.TestCase):
                 self.assertNotIn('remember / search の atlasId に',result.stdout)
 
     def test_invalid_event_is_quiet(self):
-        hook=ROOT / ('hooks/scripts/lane-status.sh' if ROOT.name == 'plugin-vantage-point' else 'hooks/session-start.sh')
+        hook=ROOT / ('hooks/scripts/lane-status.sh' if (ROOT / 'hooks/scripts/lane-status.sh').is_file() else 'hooks/session-start.sh')
         result=subprocess.run(['bash',str(hook)],input='{bad',text=True,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(result.stdout,'')
