@@ -2,7 +2,7 @@
 name: rename-session
 description: LM Studio のローカルモデルから日本語セッション名を生成して提示する。
 metadata:
-  version: "0.28.0"
+  version: "0.29.0"
 ---
 
 # 日本語セッション名

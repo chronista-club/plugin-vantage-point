@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-12
+
+- docs(vantage-point / dev-flow): **リポジトリデータ整理整頓の責務境界（1A / 2B）を明文化** (#15、`mem_1Chw6agX3xjHVDdRndQ7Lm`) — `.vp/` は `lanes/` と `sub-files.kdl` のみに純化し揮発物は `~/.local/state/vp/scratch/<repo>/` へ退避（1A）、worktree は `<repo>/.vp/lanes/<slug>` に統一（2B）、単一 repo の規約は `chronista-style` を正本として二重実装せず `git board` / `git sweep --json` / `repo-hygiene --json` を呼んで描く境界を明記
+- docs(dev-flow): **他プラグイン仕様の写経ドリフトを解消** — 廃止済みスキル名（`hearing` / `sex-pistols` / `route` / `agent-introspection` / `size-stepper`）、creo 旧 `status:` 記法、`spec-design-guide` との正本矛盾を削除し、各正本プラグインへの参照へ純化
+- fix(tests): `tests/test_hooks.py` の `ROOT.name == 'plugin-vantage-point'` 依存を外し、linked worktree（`.vp/lanes/<slug>`）内でもテストが通るように修正
+
 ## [0.28.0] - 2026-12-06
 
 - feat(hooks): **Antigravity (`agy`) の `SessionStart` hook 契約（`injectSteps`）に対応** (#13)
