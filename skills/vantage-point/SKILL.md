@@ -382,6 +382,14 @@ vp lane slot-close <lane>  # 1 枚閉じる
 
 ---
 
+## リポジトリ整理整頓と `.vp/` の責務境界（1A / 2B）
+
+- **1A（`.vp/` 純化と揮発物の repo 外退避）**: `<repo>/.vp/` に置くのは **`lanes/` と `sub-files.kdl` のみ**。ビルドログ・スクショ・計測 JSON・一時メモなどの揮発物は repo 内や `.vp/` 直下へ置かず、XDG state 領域（`~/.local/state/vp/scratch/<repo>/`、daemon ログは `~/.local/state/vp/log/`）へ逃がす
+- **2B（worktree 物理箱の統一）**: `~/repos/` 直下には repo 本体だけを置く。VP 管理下の repo では、小タスクの軽量 worktree も並列 sub lane も `<repo>/.vp/lanes/<slug>` に一本化し、`vp lane cleanup` や `git sweep --apply` で畳む
+- **他プラグインとの境界（描くだけ・二重実装しない）**: ブランチ運用・Living Doc 規約・単一 repo の衛生診断の正本は `chronista-style`（`git board` / `git sweep --json` / `repo-hygiene --json`）。VP は `.vp/`・lane の物理回収と複数 repo 横断の可視化に徹し、規約を二重実装しない
+
+---
+
 ## 開発・dogfooding tip（maintainer 向け）
 
 - GUI 変更の実機確認は `mise run app:swap`（DRY build → `/Applications/VantagePoint.app` 差し替え → 起動）
