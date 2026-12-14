@@ -4,7 +4,7 @@ description: VP の lane orchestration による並列開発フロー — Spark 
   → 並列追跡 → merge の 6 phase。「並列開発」「handoff」「lane」「並列 lane」「control surrender」「dev flow」「Sub」等のキーワードで
   invoke
 metadata:
-  version: "0.29.0"
+  version: "0.29.1"
   tags: dev-flow, orchestration, lane, memory-first, parallel-dev, handoff, control-surrender
 ---
 
@@ -233,7 +233,7 @@ VP daemon が自動更新する `~/.local/state/vp/usage-snapshot.json` の使�
 | `list_lanes` / `vp lane ls --detail` | routing | lane 一覧 + `sub_status` / `mailbox_addresses` |
 | `vp lane nudge`（**CLI のみ**） | nudge | lane の agent / shell に text + Enter を注入 |
 | `show` / `update` / `read_board` | view | board に構想 / 進捗を可視化。**進捗表は `update` で 1 枚を書き換える** |
-| `mcp__creo-memories__remember` | persist | memory trail（atlas + tags + supersedes） |
+| `mcp__creo-memories__remember` | persist | memory trail（atlas + kind/label + supersedes） |
 | `gh pr merge --auto --squash` | ship | CI 通過後に自動 merge |
 
 **補助 primitive**（単発委譲、wire handoff と併用可）: `delegate` / `complete` / `respond` — async future 型。doer が `complete` で報告し、requester は spin-wait 不要。
@@ -253,6 +253,16 @@ sub lane の権限は lane ではなく **task ごと**。orchestrator は `task
 | 調査 | 読む・実測する・設計案。何も変えない | — | 出さない（`spike/` or `exp/`、報告は wire） | — |
 
 着手時の段は初期目安であり、出荷（Ready / PR）時は実物の diff を `vp flow classify --format json`（または `flow_progress`）で分類した段を使う（分類結果に基づく段の上下どちらも事前承認不要。ただし分類取得失敗を A 扱いせず、原因を解消してから出荷する）。
+
+**PR / GitHub Issue 本文のメタデータ記載位置（最下部フッター）**: `Memory:` と `Tier:` は冒頭ではなく、本文（`## 概要` 〜 `## 検証結果` など）の**最下部に `---` 区切りのフッター**として置く（プレビューや通知の先頭を概要にするため）:
+
+```markdown
+（本文：## 概要 〜 ## 検証結果 など）
+
+---
+Memory: mem_xxxxxxxx
+Tier: C (vp flow classify: 大規模な実装変更 (9 impl files, 4736 lines))
+```
 
 全段共通: TDD・gate・Ready は証拠付き。禁止 = daemon 再起動 / swap / merge / 他 lane の worktree。
 **repo をまたぐ契約**（コマンド名・wire の形・API・mise の task 名）は相手側の**実物**で突き合わせてから Ready。
