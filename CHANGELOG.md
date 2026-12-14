@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-14
+
+- docs(dev-flow): **GitHub PR / Issue の `Memory:`・`Tier:` メタデータ記載位置を冒頭から最下部フッター（`---` 区切り、案 A）へ変更** (#16、`mem_1Ci1Dz7nZajrceRDxYLpxm`)
+
 ## [0.29.0] - 2026-12-12
 
 - docs(vantage-point / dev-flow): **リポジトリデータ整理整頓の責務境界（1A / 2B）を明文化** (#15、`mem_1Chw6agX3xjHVDdRndQ7Lm`) — `.vp/` は `lanes/` と `sub-files.kdl` のみに純化し揮発物は `~/.local/state/vp/scratch/<repo>/` へ退避（1A）、worktree は `<repo>/.vp/lanes/<slug>` に統一（2B）、単一 repo の規約は `chronista-style` を正本として二重実装せず `git board` / `git sweep --json` / `repo-hygiene --json` を呼んで描く境界を明記
