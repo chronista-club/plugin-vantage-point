@@ -5,8 +5,8 @@
 Vantage Point は **board（貼る台）**、 **lane（作業台）** 管理、 **wire** inter-agent 通信、 **dev-flow** orchestration、 **GUI live tuning** を提供する MCP サーバーです。
 
 **MCP サーバー名**: `vantage-point`
-**対応 VP バージョン**: **v0.57+**（この文書の記述基準は **v0.83**。`lane_url` は v0.81+、`show` の `id=` 応答は v0.71+）
-**実ツール数**: **27**（SSOT = `crates/vantage-point/src/mcp.rs` + `src/mcp/{canvas,lane,editor,layout}.rs` + `src/generated/agent_tools.rs`。後者の SSOT は `crates/vantage-point/schema/vp-agent.kdl`）
+**対応 VP バージョン**: `vp` 現行版（この文書の記述基準は **`v0.110.0` / `nightly a7ac800a`**）
+**実ツール数**: **31**（SSOT = `crates/vantage-point/src/mcp.rs` + `src/mcp/{canvas,lane,editor,layout,chain,observation}.rs` + `src/generated/agent_tools.rs`。後者の SSOT は `crates/vantage-point/schema/vp-agent.kdl`）
 
 repo runtime が起動していない場合、MCP ツール呼び出し時に自動的に起動します（自動起動リレー）。
 
@@ -25,7 +25,7 @@ daemon ⚙️  (Process Manager / 常駐デーモン)
   ├── devices 🧲  (machine scope / device registry)
   └── device_io 🌫️  (lane scope / device I/O)
 
-軸: agent（claude / codex / grok / opencode / shell）× mode（tui / gui）
+軸: agent（claude / codex / grok / opencode / agy / muse / vpcode / shell）× mode（tui / gui）
 GUI 容器 = Pane（app 専用語）。部品 = component / 常駐 = service。総称「Stand」は廃止。
 ```
 
@@ -64,15 +64,17 @@ GUI 容器 = Pane（app 専用語）。部品 = component / 常駐 = service。�
 
 ---
 
-## ツール一覧（カテゴリ別、全 27 個）
+## ツール一覧（カテゴリ別、全 31 個）
 
 | カテゴリ | ツール | 数 |
 |----------|--------|---|
 | Board | `show`, `clear`, `read_board`, `update`, `capture_window`, `switch_lane` | 6 |
-| Lane | `add_sub`, `delete_sub`, `list_lanes` | 3 |
+| Lane | `add_sub`, `delete_sub`, `list_lanes`, `lane_url` | 4 |
 | dev-flow | `flow_handoff`, `flow_progress` | 2 |
 | wire | `wire_send`, `wire_recv`, `wire_inbox`, `wire_ack`, `wire_thread` | 5 |
 | Delegation | `delegate`, `complete`, `respond` | 3 |
+| Chains | `chain` | 1 |
+| Observation | `observation_list`, `observation_inspect`, `observation_read` | 3 |
 | GUI live tuning | `editor_fields`, `editor_values`, `editor_set`, `layout_get`, `layout_set`, `layout_history` | 6 |
 | Process | `restart` | 1 |
 
@@ -94,14 +96,15 @@ mcp__vantage-point__show({
 
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
-| `content` | string | ✓ | 表示するコンテンツ |
-| `content_type` | string | - | `markdown`（default）/ `html` / `log` / `url`（iframe 埋め込み） |
+| `content` | string | ✓ | 表示するコンテンツ（`drawio` かつ `source_path` 指定時は空文字可） |
+| `content_type` | string | - | `markdown`（default）/ `html` / `log` / `url`（iframe 埋め込み）/ `drawio`（`<mxfile>` XML） |
 | `title` | string | - | board item のタイトル（history strip に出る） |
 | `scope` | string | - | 貼る board。**`lane`（default）のみ対応** |
+| `source_path` | string | - | `content_type: "drawio"` 専用。元 `.drawio` ファイルの絶対 path（draw.io 起動・保存追従用） |
 
 > `pane_id` パラメータは **撤去されました**（v0.45 までの dead field）。現行は `scope` のみで、値は `lane` 一択です。`append` は MCP に無く CLI (`vp pane show --append`) のみ。
 
-CLI pair: `vp pane show <content> [-f markdown|html|log|url] [--title] [--append] [--pane-id]`
+CLI pair: `vp pane show [content] [--file <path>] [-f markdown|html|log|url|drawio] [--title] [--append]`
 
 ### read_board
 
@@ -203,13 +206,13 @@ mcp__vantage-point__add_sub({
 |-----------|-----|------|------|
 | `name` | string | ✓ | sub 名 = slug。**`[a-z0-9-]+` で先頭は英数字**。大文字と `_` は丸めずに**拒否**される（design 73）。lane address の `<name>`、既定 branch の末尾、worktree dir 名と一致 |
 | `branch` | string | - | 省略時 **`wip/<name>`**（branch-step、#1157。git user からの導出は撤去）。`exp/` / `hotfix/` 等を手で切る用途で明示 |
-| `agent` | string | - | **engine**: `claude`（default）/ `codex` / `grok` / `opencode` / `shell` |
+| `agent` | string | - | **engine**: `claude`（default）/ `codex` / `grok` / `opencode` / `agy` / `muse` / `shell` |
 | `base` | string | - | 分岐元 ref。**未 push の local branch も可**（lead の feature branch 上の未 merge 土台を配れる）。省略時 `sub-files.kdl` の base-ref → `origin/HEAD` → `main` |
 | `model` | string | - | claude model alias（`opus` / `sonnet` / `haiku` / `claude-fable-5-1`）。省略時は config の `default-lane-model`、無記録なら engine 側の user 既定 |
 
 > ⚠️ **`stand` パラメータは `agent` に改名され、値 `echoes` は `claude` になりました**（v0.56 命名エピック 6/9）。`agent` は engine の選択であり、**engine は働き手の不変属性**です（engine を替える操作は存在しない — 会話の文脈は engine 間を移動できないため。乗り換えたければ新しい lane を立てる）。
 
-CLI pair: `vp lane new <name> [branch] [--isolation worktree|clone] [--base <ref>] [--model <alias>]`（branch 省略時 `wip/<name>`。`--isolation` は CLI のみ。`vp lane fork` も同じ既定）
+CLI 関連: `vp lane new <name> [branch] [--isolation worktree|clone] [--base <ref>]` — **CLI の `vp lane new` / `vp lane fork` は engine を自動起動しない軽量 worktree を作る**（VP `design 96 §4`）。engine 付きで lane を起こす場合は GUI `+`・`vp flow handoff`・MCP `add_sub` / `flow_handoff` を使う。
 
 ### delete_sub
 
@@ -538,15 +541,73 @@ mcp__vantage-point__layout_history({ scope: "app", limit: 10 })
 
 ---
 
+## Chains
+
+明示定義された `.luau` Chain（`.vp.kdl` / `.vp/chains/*.luau` / `.vp/tasks/*.luau`）を操作する 1 本の tool（VP `design 98`）。
+
+### chain
+
+```typescript
+mcp__vantage-point__chain({ action: "init", preset: "auto", dry_run: true })
+mcp__vantage-point__chain({ action: "run", id: "check", notify: true })
+mcp__vantage-point__chain({ action: "resume", run_id: "<run_id>" })
+```
+
+| パラメータ | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `action` | string | ✓ | `list` / `init` / `check` / `run` / `status` / `logs` / `cancel` / `clear` / `begin` / `step` / `reborn` / `resume` / `finish` / `fail` |
+| `id` | string | - | `run` / `begin` の chain id、`check` の対象（省略で全部） |
+| `run_id` | string | - | `status` / `logs` / `cancel` / `clear` / `step` / `reborn` / `resume` / `finish` / `fail` の対象 |
+| `notify` / `notify_to` | bool / string | - | `run` / `begin` 完了時の wire 通知 |
+| `preset` / `dir` / `dry_run` / `force` | string / bool | - | `init` 専用（`preset`: `auto` \| `rust` \| `node` \| `minimal`、`dir` 既定 `scripts/chains`） |
+| `rounds` | number | - | `resume` で延長する周数（1〜32） |
+
+CLI pair: `vp chain list|init|check|run|status|logs|resume|cancel|clear|begin|step|reborn|finish|fail`
+
+---
+
+## Observation
+
+保存済みの別 session の記録を、対象を起動・focus 変更せずに読むローカル reader（VP `design 100`、GUI の Lane Summary `⇧⌘O` と共通実装）。
+
+### observation_list
+
+```typescript
+mcp__vantage-point__observation_list({ limit: 50 })
+```
+
+同一 OS ユーザーに残る session の記録能力と opaque target ID を列挙。
+
+### observation_inspect
+
+```typescript
+mcp__vantage-point__observation_inspect({ target: "<target_id>" })
+// または lane / session（数値 key・<agent>@<3文字>・ses_...）を指定
+```
+
+対象の保存記録から現在地と固定 `snapshot` を返す。
+
+### observation_read
+
+```typescript
+mcp__vantage-point__observation_read({ snapshot: "<snapshot or next_cursor>", limit: 20 })
+```
+
+固定 `snapshot` から古い可視発言・tool 入出力へ遡る。
+
+CLI pair: `vp observe list|inspect|read`
+
+---
+
 ## Process
 
 ### restart
 
 ```typescript
-mcp__vantage-point__restart({ open_viewer: false })
+mcp__vantage-point__restart({})
 ```
 
-session 状態は保持されます。
+引数なし（旧 `open_viewer` は撤去済み）。session 状態は保持されます。
 
 CLI pair: `vp restart-all`（全 repo runtime + daemon 再起動）
 
@@ -571,6 +632,8 @@ VP は「同じ logic を MCP（AI 用）と CLI（人間用）の両方から e
 | `flow_handoff` | `vp flow handoff` |
 | `flow_progress` | `vp flow progress` |
 | `wire_send` / `recv` / `inbox` / `ack` / `thread` | `vp wire send` / `recv` / `inbox` / `ack` / `thread` |
+| `chain` | `vp chain list\|init\|check\|run\|status\|logs\|resume\|...` |
+| `observation_list` / `inspect` / `read` | `vp observe list` / `inspect` / `read` |
 | `restart` | `vp restart-all` |
 
 ### MCP のみ（CLI pair なし）
@@ -585,12 +648,13 @@ VP は「同じ logic を MCP（AI 用）と CLI（人間用）の両方から e
 |---|---|
 | `vp lane nudge <lane> <text>` | lane の agent / shell に text + Enter を注入 |
 | `vp lane capture <lane>` | lane console の現在画面を読む |
-| `vp lane fork` / `status` / `cleanup` / `history` / `origin` | lane の派生・棚卸し・帳簿 |
+| `vp lane new`（軽量 worktree）/ `fork` / `status` / `cleanup` / `history` / `origin` / `rename` | engine 非起動の worktree 作成・派生・棚卸し・自動/手動命名（`--auto`） |
 | `vp lane slots` / `slot-new` / `slot-close` | console slot（session ごとの窓）の増減 |
 | `vp lane last-session` / `resume-failed` | conversation resume の id 取得・失敗記録 |
-| `vp pane split` / `close` / `toggle` | pane 操作 |
-| `vp pane delete <item_id>` | board item を消す（#1139、v0.71+。MCP には無い） |
-| `vp file watch` / `unwatch` | ログの実時間監視 |
+| `vp pane delete <item_id>` | board item を消す（MCP には無い） |
+| `vp flow classify` | 実物 diff から出荷時の段（A / B / C）を判定（daemon 不要） |
+| `vp tidy` | 登録 repo 横断の整理整頓（既定 dry-run、`--apply` で回収） |
+| `vp bokka init\|check\|pin\|unpin\|sync\|pull\|ls\|rm\|status\|serve\|role` | 歩荷くん（常駐ローカル推論・モデル荷揚げ・役割切替） |
 | `vp wire watch` / `watch-supervised` / `discover` / `hook-check` / `deleg-thread` | 購読・federation discovery・hook・委譲観測 |
 | `vp now` | session の「今なにを」を 1 行報告（サブタスクの切れ目ごとに打つ想定） |
 | `vp events` | event log（agent の episodic memory） |
@@ -683,8 +747,8 @@ mcp__vantage-point__capture_window({ path: "/tmp/vp.png" })
 | `add_wing` / `add_worker` / `delete_wing` | `add_performer` / `delete_performer`（当時） |
 | `add_performer` / `delete_performer` / `performer_status` / `kind: "performer"` | **`add_sub` / `delete_sub` / `sub_status` / `kind: "sub"`**（lead / sub 語彙。2026-08-16 に Main/Sub、2026-10-09 に lead/sub） |
 | `tmux_split` / `tmux_capture` / `tmux_dashboard` / `tmux_agent_*` | `vp lane nudge` / `vp lane capture` |
-| `open_canvas` / `close_canvas` / `split_pane`（MCP） | vp-app 常駐 board + `vp pane split` |
-| `toggle_pane` / `close_pane` / `watch_file` / `unwatch_file` / `port_*` / `permission`（MCP） | CLI へ集約（`vp pane` / `vp file`。`vp port` は存在しない） |
+| `open_canvas` / `close_canvas` / `split_pane`（MCP） | vp-app 常駐 board + `layout_set` |
+| `toggle_pane` / `close_pane` / `watch_file` / `unwatch_file` / `port_*` / `permission`（MCP） | 撤去（board 操作は `vp pane show\|clear\|delete`、レイアウトは `layout_*`） |
 | `eval_ruby` / `run_ruby` / `stop_ruby` / `list_ruby` | 削除 |
 | `capture_terminal` | `vp shot` |
 | `lane_nudge`（MCP） | 元から CLI のみ（`vp lane nudge`） |
