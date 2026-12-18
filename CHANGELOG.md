@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.2] - 2026-12-19
+
+- docs: **Living Documentation（`docs/README.md`・`spec/`・`design/`・`guide/`）・図解 4 枚・`README.md`・`skills/` を VP `nightly` (`a7ac800a`) へ同期** (#17)
+  - GPUI 0.3 + `creo-ui-gpui` 前提（Board のみ遅延子 WebView）、L-Peek `Lanes` 4 層構造、R-Peek `Inspect` / `Chains` と L-Rail `Devices` の棲み分け、MCP 31 ツール、`branch-step` / `vp flow classify` / `vp chain` / `vp tidy` / `wire needs_user`、歩荷くん（`vp-bokka`）と `rename-session` skill の役割整理を反映
+  - 図解 4 枚を追加（`docs/design/diagrams/` に ①④ の `.drawio` 正本 + 埋め込み SVG、`docs/guide/02-dev-flow-operations.md` に ②③ の Mermaid コードブロック）
+- chore: `.gitignore` に `.vp/`（lane worktree）を追加
+
 ## [0.29.1] - 2026-12-14
 
 - docs(dev-flow): **GitHub PR / Issue の `Memory:`・`Tier:` メタデータ記載位置を冒頭から最下部フッター（`---` 区切り、案 A）へ変更** (#16、`mem_1Ci1Dz7nZajrceRDxYLpxm`)
