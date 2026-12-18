@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 dist/
 node_modules/
+
+# Vantage Point lane workspaces (repo-local lane refactor)
+.vp/

@@ -4,7 +4,7 @@ description: VP の lane orchestration による並列開発フロー — Spark 
   → 並列追跡 → merge の 6 phase。「並列開発」「handoff」「lane」「並列 lane」「control surrender」「dev flow」「Sub」等のキーワードで
   invoke
 metadata:
-  version: "0.29.1"
+  version: "0.29.2"
   tags: dev-flow, orchestration, lane, memory-first, parallel-dev, handoff, control-surrender
 ---
 
@@ -55,8 +55,8 @@ lane は「場所」、branch は「段」（branch-step）。lead は役割な�
 | 公開 | GitHub default | `main`（release 専用。hotfix だけ `hotfix/<slug>` で main へ） |
 
 - sub は nightly から切る。`base` の既定は `.vp/sub-files.kdl` の `base-ref` → `origin/HEAD`。GitHub default が main の repo は `base-ref "nightly"` を書いておく
-- **2B（worktree 物理箱の統一）**: `~/repos/` 直下には repo 本体だけを置く。VP あり環境では小タスクの軽量 worktree も sub lane も `.vp/lanes/<slug>` に一本化し、完了後は `git sweep --apply` または `delete_sub` / `vp lane cleanup` で畳む
-- **1A（`.vp/` 純化と揮発物の repo 外退避）**: `.vp/` に置くのは `lanes/` と `sub-files.kdl` のみ。検証ログ・スクショ・一時出力は repo 内や `.vp/` 直下へ置かず `~/.local/state/vp/scratch/<repo>/`（非 VP なら `/tmp/<repo>/`）へ出す
+- **2B（worktree 物理箱の統一）**: `~/repos/` 直下には repo 本体だけを置く。VP あり環境では小タスクの軽量 worktree（`vp lane new`、engine 非起動）も sub lane も `.vp/lanes/<slug>` に一本化し、完了後は `git sweep --apply` または `delete_sub` / `vp lane cleanup` / `vp tidy --apply` で畳む
+- **1A（`.vp/` 純化と揮発物の repo 外退避）**: `.vp/` に置くのは `lanes/`・`sub-files.kdl`・`chains/`・`tasks/` のみ（repo 共通設定は `.vp.kdl`）。検証ログ・スクショ・一時出力は repo 内や `.vp/` 直下へ置かず `~/.local/state/vp/scratch/<repo>/`（非 VP なら `/tmp/<repo>/`）へ出す
 - **責務の境界**: ブランチ運用・Living Doc・単一 repo 衛生診断の規約正本は `chronista-style`（`git board` / `git sweep --json` / `repo-hygiene --json`）。VP は物理回収と複数 repo 横断の表示を担い、規約を二重実装しない
 - lead session が自分で実験したいときは `spike/<slug>` を local で切る、または sub lane を 1 本増やす。常設の lead branch は「PR の無い WIP が nightly の横に溜まる場所」になる
 - lead checkout の branch を切り替えるのは lead session だけ。sub の agent は自分の worktree の中だけで checkout する
@@ -83,7 +83,7 @@ lane は「場所」、branch は「段」（branch-step）。lead は役割な�
 ### 3. wire は意思決定 + 状態の transport
 
 - lane ↔ lane（同 repo / repo 跨ぎ）: 永続 inbox + thread（`reply_to` で chain）
-- **store が真実、push は加速** — message は lane の箱に届く（配送不能な状態は存在しない）。nudge は肩を叩くだけ
+- **store が真実、push は加速** — message は lane の箱に届く（配送不能な状態は存在しない）。送信境界で `kind`/`category` 正規化・アクション要求 8 種の `command` 自動昇格を行い、Chat 送信時にも root session へ未読合流する（2 層ネイティブ配送、VP `design 93`）
 - 全 message 永続化、supersede / annotate で trail
 
 ### 4. What / How は repo の Living Doc、Why は creo-memories
@@ -196,11 +196,12 @@ lane を作るとき `agent` param で engine を選べます:
 
 | agent | 得意領域・用途の目安 |
 |---|---|
-| `claude` | **default**。UI / WebView、複数クレート横断の機能開発（段 B / C）、Living Documentation（spec / design / guide）まで一気通貫で整える実装、設計美・責務分離レビュー（Moody Blues） |
+| `claude` | **default**。UI / GPUI・WebView、複数クレート横断の機能開発（段 B / C）、Living Documentation（spec / design / guide）まで一気通貫で整える実装、設計美・責務分離レビュー（Moody Blues） |
 | `codex` | 入出力契約・不変条件が明確な純粋ロジック・パーサー・状態機械・局所バグ特定（段 A / 調査）、および異種モデルによる敵対的検証（Sticky Fingers / セカンドオピニオン） |
 | `agy` | Google Antigravity（Gemini）。検索・ロングコンテキストに強く、Lead オーケストレーションおよびコードベース横断調査・大局把握の主力 |
 | `grok` | xAI Grok CLI を使いたいとき |
 | `opencode` | opencode（model は opencode の config 側） |
+| `muse` | Meta Muse Code（ACP / TUI） |
 | `shell` | AI なしの素の作業台。**人間が駆る席**（wire の市民権は席に付くので `vp wire inbox` / `vp now` / board はフルに使える） |
 
 ### Subagent / Sub-lane 委譲と Usage バランシング（`mem_1ChjqQY4zNeeZKCLSUoNhu`）
@@ -219,19 +220,22 @@ VP daemon が自動更新する `~/.local/state/vp/usage-snapshot.json` の使�
 
 ---
 
-## tools（VP v0.57 core セット）
+## tools（VP core セット）
 
 | tool | layer | 用途 |
 |---|---|---|
 | `flow_handoff` / `vp flow handoff` | handoff | lane 作成 + `wire_send` + nudge を atomic（失敗時 rollback） |
-| `flow_progress` / `vp flow progress` | state | 全 lane の git status + 未読 wire + `flow_state` / `control_surrender` 集約 |
-| `add_sub` / `vp lane new` | lane 作成 | worktree + agent spawn（handoff を使わない低レベル操作） |
+| `flow_progress` / `vp flow progress` | state | 全 lane の git status + 未読 wire + `flow_state` / `control_surrender` / diff 段を集約 |
+| `vp flow classify`（CLI） | tier | 実物 diff から出荷時の段（A / B / C）を判定（daemon 不要） |
+| `add_sub`（MCP） / `vp lane new`（CLI） | lane 作成 | `add_sub` は worktree + agent spawn。**`vp lane new` は engine を自動起動しない軽量 worktree**（VP `design 96 §4`） |
 | `wire_send` / `vp wire send` | message | thread 化 inter-agent msg（`reply_to` で chain、`body.category` で delivery policy） |
 | `wire_recv` / `vp wire recv` | message | 未読取得（cursor 前進） |
 | `wire_inbox` / `vp wire inbox` | message | 未読数だけ（cursor 不触り、P5 の軽量ポーリング向け） |
 | `wire_ack` / `vp wire ack` | message | `category: command` の受領確認（**処理後**に打つ） |
 | `list_lanes` / `vp lane ls --detail` | routing | lane 一覧 + `sub_status` / `mailbox_addresses` |
 | `vp lane nudge`（**CLI のみ**） | nudge | lane の agent / shell に text + Enter を注入 |
+| `chain` / `vp chain init\|run\|resume` | chain | 定番 Chains（`check`/`test`/`ship:gate`/`sync`/`tidy`、`reborn_exit = 75`）の初期化・隔離実行 |
+| `vp tidy`（CLI） | hygiene | 登録 repo 横断の整理整頓（既定 dry-run、`--apply` で回収） |
 | `show` / `update` / `read_board` | view | board に構想 / 進捗を可視化。**進捗表は `update` で 1 枚を書き換える** |
 | `mcp__creo-memories__remember` | persist | memory trail（atlas + kind/label + supersedes） |
 | `gh pr merge --auto --squash` | ship | CI 通過後に自動 merge |
@@ -293,10 +297,11 @@ CLI: `vp flow handoff <slug> --task-spec <file|->`
 ### B. 低レベル fallback（3 step）
 
 ```
-# 1. lane 作成
-vp lane new <slug>              # branch 省略時 wip/<slug>、base は origin/nightly
-  → worktree 作成 + agent auto spawn
+# 1. lane 作成（agent 付きで立てる場合は MCP `add_sub` を使う）
+mcp__vantage-point__add_sub  name: "<slug>"   # branch 省略時 wip/<slug>、base は origin/nightly
+  → worktree 作成 + agent spawn
   → zero-config で .mcp.json / CLAUDE.local.md / .env を auto-symlink
+  （注意: CLI `vp lane new <slug>` は engine を自動起動しない軽量 worktree）
 
 # 2. task spec を wire で送信
 mcp__vantage-point__wire_send
