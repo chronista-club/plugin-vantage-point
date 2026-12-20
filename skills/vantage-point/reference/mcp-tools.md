@@ -89,7 +89,7 @@ lane ごとに **board**（貼る台）を 1 枚持ちます。`show` した内�
 ```typescript
 mcp__vantage-point__show({
   content: "# 進捗\n- A 完了",
-  content_type: "markdown",   // markdown(default) / html / log / url
+  content_type: "markdown",   // markdown(default) / html / log / url / drawio
   title: "進捗"
 })
 ```
@@ -97,7 +97,7 @@ mcp__vantage-point__show({
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
 | `content` | string | ✓ | 表示するコンテンツ（`drawio` かつ `source_path` 指定時は空文字可） |
-| `content_type` | string | - | `markdown`（default）/ `html` / `log` / `url`（iframe 埋め込み）/ `drawio`（`<mxfile>` XML） |
+| `content_type` | string | - | `markdown`（default: レポート・表・文書、純 GPUI 描画）/ `html`（**UI-First Blueprint / インタラクティブ視覚モック**。`--color-*` テーマ変数自動注入済み + `<style>` + `<script>` + inline SVG を積極的に使用可）/ `log` / `url`（iframe 埋め込み）/ `drawio`（`<mxfile>` XML） |
 | `title` | string | - | board item のタイトル（history strip に出る） |
 | `scope` | string | - | 貼る board。**`lane`（default）のみ対応** |
 | `source_path` | string | - | `content_type: "drawio"` 専用。元 `.drawio` ファイルの絶対 path（draw.io 起動・保存追従用） |
@@ -138,12 +138,12 @@ mcp__vantage-point__update({
 |-----------|-----|------|------|
 | `id` | string | ✓ | 置換対象。`read_board` で取得 |
 | `content` | string | ✓ | 新しい内容 |
-| `content_type` | string | - | 省略時は現在の型を維持（**描画を変えたい時だけ渡す**） |
+| `content_type` | string | - | 省略時は現在の型を維持（**描画を変えたい時だけ渡す**。使い分けは `show` と同じく `markdown`＝レポート・表・文書（純 GPUI 描画）、`html`＝UI-First Blueprint / インタラクティブ視覚モック） |
 | `scope` | string | - | `lane`（default）のみ |
 
 > 未知の id は **意図的に loud fail** します（黙って重複を作らないため）。
 >
-> **これは運用を変える tool です**: 進捗表・テスト結果・設計の現行形は、`show` で積み増すのではなく **1 枚を `update` で書き換える**。board が「流れるログ」から「現在の状態を映す面」になります。
+> **これは運用を変える tool です**: 進捗表・テスト結果・設計の現行形・UI-First Blueprint の反復モックは、`show` で積み増すのではなく **1 枚を `update` で書き換える**。board が「流れるログ」から「現在の状態を映す面」になります。
 
 CLI pair: **なし**（MCP 専用）
 
