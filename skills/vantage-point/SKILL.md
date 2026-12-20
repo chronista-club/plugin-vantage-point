@@ -342,8 +342,8 @@ vp lane slot-close <lane>  # 1 枚閉じる
 
 | タイプ | 説明 |
 |--------|------|
-| `markdown` | **デフォルト・推奨** |
-| `html` | 精密な視覚レイアウトが要るとき（dashboard / 色付き図） |
+| `markdown` | **デフォルト** — レポート・表・文書（純 GPUI 描画） |
+| `html` | **UI-First Blueprint / インタラクティブ視覚モック**（`--color-*` テーマ変数自動注入済み + `<style>` + `<script>` + inline SVG を積極的に使ってよい） |
 | `log` | ログ形式（追記向け） |
 | `url` | 外部 URL を iframe 埋め込み |
 | `drawio` | draw.io `<mxfile>` 図版（ページ切替・ズーム・`source_path` 保存追従） |
