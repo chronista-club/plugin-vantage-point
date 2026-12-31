@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.3] - 2027-01-01
+
+- docs(vantage-point): **Board `show` / `update` の説明を `chronista-style` の `UI-First Blueprint` 方針に同期** (#18)
+
 ## [0.29.2] - 2026-12-19
 
 - docs: **Living Documentation（`docs/README.md`・`spec/`・`design/`・`guide/`）・図解 4 枚・`README.md`・`skills/` を VP `nightly` (`a7ac800a`) へ同期** (#17)
